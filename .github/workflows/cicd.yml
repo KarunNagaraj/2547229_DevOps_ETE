@@ -1,0 +1,102 @@
+name: Cats vs Dogs CI-CD
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cats-dogs-deployment
+  cancel-in-progress: false
+
+jobs:
+  build-test-publish:
+    name: Build, Test and Publish
+    runs-on: ubuntu-latest
+
+    outputs:
+      image: ${{ steps.image.outputs.repository }}
+      tag: ${{ github.sha }}
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build application
+        run: npm run build
+
+      - name: Run automated tests
+        run: npm test
+
+      - name: Set image repository
+        id: image
+        run: |
+          echo "repository=${{ secrets.DOCKERHUB_USERNAME }}/cats-vs-dogs" >> "$GITHUB_OUTPUT"
+
+      - name: Login to Docker Hub
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+
+      - name: Build Docker image
+        run: |
+          docker build -t ${{ steps.image.outputs.repository }}:${{ github.sha }} .
+
+      - name: Publish Docker image
+        run: |
+          docker push ${{ steps.image.outputs.repository }}:${{ github.sha }}
+
+  deploy:
+    name: Deploy to Kubernetes
+    needs: build-test-publish
+
+    runs-on: [self-hosted, Windows, X64]
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Verify Kubernetes connectivity
+        shell: powershell
+        run: kubectl get nodes
+
+      - name: Deploy updated image using Helm
+        shell: powershell
+        env:
+          IMAGE_REPOSITORY: ${{ vars.DOCKERHUB_REPOSITORY }}
+          IMAGE_TAG: ${{ needs.build-test-publish.outputs.tag }}
+        run: |
+          helm upgrade cats-vs-dogs ./helm/cats-vs-dogs `
+            -n cats-dogs `
+            --set-string image.repository="$env:IMAGE_REPOSITORY" `
+            --set-string image.tag="$env:IMAGE_TAG" `
+            --force-conflicts `
+            --wait `
+            --timeout 5m
+
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify deployment
+        shell: powershell
+        run: |
+          kubectl rollout status deployment/cats-vs-dogs -n cats-dogs --timeout=180s
+
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          kubectl get pods -n cats-dogs
+          kubectl get deployments -n cats-dogs
+          helm history cats-vs-dogs -n cats-dogs

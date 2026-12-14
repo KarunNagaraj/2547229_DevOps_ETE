@@ -72,7 +72,8 @@ app.get("/", (req, res) => {
                 </form>
             </div>
 
-            <p>Application Version: 2.0</p>
+            <p>Application Version: 3.0</p>
+            <p>Automatically deployed using GitHub Actions CI/CD!</p>
             <p>Karun Nagaraj | 2547229</p>
         </body>
         </html>
