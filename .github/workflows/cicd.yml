@@ -61,6 +61,7 @@ jobs:
           docker push ${{ steps.image.outputs.repository }}:${{ github.sha }}
 
   deploy:
+    if: ${{ false }}
     name: Deploy to Kubernetes
     needs: build-test-publish
 
