@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+
+metadata:
+  name: application-config
+  namespace: cats-dogs
+
+data:
+  APP_NAME: {{ .Values.config.appName | quote }}
+  APP_ENV: {{ .Values.config.appEnv | quote }}
+  APP_MESSAGE: {{ .Values.config.appMessage | quote }}
+  LOG_LEVEL: {{ .Values.config.logLevel | quote }}

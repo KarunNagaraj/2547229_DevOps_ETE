@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: cats-vs-dogs-service
+  namespace: cats-dogs
+
+spec:
+  type: NodePort
+
+  selector:
+    app: cats-vs-dogs
+
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.targetPort }}
+      nodePort: {{ .Values.service.nodePort }}
